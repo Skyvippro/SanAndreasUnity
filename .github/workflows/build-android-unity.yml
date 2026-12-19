@@ -1,16 +1,96 @@
-# Build APK bang Unity tren GitHub Actions.
-# Yeu cau: them secret UNITY_LICENSE vao repo (Settings > Secrets and variables > Actions).
-# Cach lay license: cai Unity Hub tren may tinh, dang nhap, kich hoat mot license,
-# roi xuat file .ulf (Hub > Preferences > Licenses > ... > View license file), ma hoa base64.
-# Workflow chi chay thu cong (Actions > Build Android (Unity) > Run workflow) de khong ton phien khi chua co secret.
+# Build APK bang Unity tren GitHub Actions (ban custom).
+#
+# Cach kich hoat license (Personal, tu dong trong CI):
+#   Can co cac secret: UNITY_EMAIL, UNITY_PASSWORD (tai khoan Unity),
+#   va mot trong hai:
+#     - UNITY_TOTP_KEY: khoa xac thuc Authenticator (TOTP) cua tai khoan Unity
+#       (lay tai id.unity.com > Settings > Two-factor authentication > Authenticator App > "Can't scan the barcode?")
+#     - hoac EMAIL_PASSWORD: mat khau ung dung IMAP cua hop thu dang ky Unity
+#       (chi ho tro Gmail/Outlook/Yahoo/Foxmail/QQ) de doc ma xac minh gui qua email.
+#   Job "activate" se lay file license (.ulf) trong chinh luot chay nay roi dua cho job build.
+#   Neu da co secret UNITY_LICENSE (base64 cua file .ulf lay tu Unity Hub tren PC)
+#   thi job activate tu bo qua va dung thang license do.
 name: Build Android (Unity)
 
 on:
   workflow_dispatch:
 
+concurrency:
+  group: unity-build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  UNITY_VERSION: 2020.3.26f1
+
 jobs:
+  request_alf:
+    name: Request .alf file
+    runs-on: ubuntu-latest
+    outputs:
+      alf: ${{ steps.alfFile.outputs.filePath }}
+    steps:
+      - name: Request manual activation file
+        id: alfFile
+        uses: game-ci/unity-request-activation-file@main
+        with:
+          unityVersion: ${{ env.UNITY_VERSION }}
+      - name: Expose as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.alfFile.outputs.filePath }}
+          path: ${{ steps.alfFile.outputs.filePath }}
+
+  activate:
+    name: Activate Unity license
+    needs: [request_alf]
+    if: ${{ secrets.UNITY_LICENSE == '' }}
+    runs-on: ubuntu-latest
+    outputs:
+      license: ${{ steps.ulf.outputs.license }}
+    steps:
+      - name: Download .alf artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ needs.request_alf.outputs.alf }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install unity-license-activate
+        run: npm install --global unity-license-activate
+      - name: Activate the license
+        env:
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+          UNITY_TOTP_KEY: ${{ secrets.UNITY_TOTP_KEY }}
+          EMAIL_PASSWORD: ${{ secrets.EMAIL_PASSWORD }}
+        run: |
+          EXTRA_ARGS=""
+          if [ -n "$UNITY_TOTP_KEY" ]; then
+            EXTRA_ARGS="$EXTRA_ARGS --authenticator-key $UNITY_TOTP_KEY"
+          fi
+          if [ -n "$EMAIL_PASSWORD" ]; then
+            EXTRA_ARGS="$EXTRA_ARGS --email-password $EMAIL_PASSWORD"
+          fi
+          unity-license-activate "$UNITY_EMAIL" "$UNITY_PASSWORD" "${{ needs.request_alf.outputs.alf }}" $EXTRA_ARGS
+      - name: Upload error screenshot
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot_error
+          path: error.png
+          if-no-files-found: ignore
+      - name: Output license file (base64)
+        id: ulf
+        run: |
+          f=$(find . -name '*.ulf' | head -n 1)
+          echo "Found license file: $f"
+          echo "license=$(base64 -w0 "$f")" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build Android APK
+    needs: [activate]
+    if: ${{ !cancelled() && (needs.activate.result == 'success' || needs.activate.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,11 +99,11 @@ jobs:
           submodules: recursive
       - uses: game-ci/unity-builder@v4
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE || needs.activate.outputs.license }}
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
-          unityVersion: 2020.3.26f1
+          unityVersion: ${{ env.UNITY_VERSION }}
           targetPlatform: Android
       - uses: actions/upload-artifact@v4
         with:
