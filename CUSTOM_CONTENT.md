@@ -75,6 +75,27 @@ Unity build trên CI cần license: đăng nhập Unity Hub trên máy cá nhân
 xuất file `.ulf`, mã hoá base64 rồi thêm vào repo tại **Settings > Secrets and variables > Actions**
 với tên `UNITY_LICENSE`. Sau đó chạy workflow và tải APK ở mục Artifacts của lượt chạy.
 
+## Model custom dạng .dff + .txd (RenderWare gốc)
+
+Thư mục `Assets/CustomContent/Models/` chứa các model xe/súng xuất sang đúng định dạng của GTA San Andreas
+(đọc được bởi parser RenderWareStream của chính project này):
+
+| File | Nội dung |
+|---|---|
+| `sportscar.dff` / `sportscar.txd` | Xe thể thao thấp, cánh gió sau, đèn trước/sau (936 đỉnh, 408 tam giác) |
+| `pickup.dff` / `pickup.txd` | Xe bán tải thùng hở (840 đỉnh, 372 tam giác) |
+| `customrifle.dff` / `customrifle.txd` | Súng trường (384 đỉnh, 168 tam giác) |
+
+Mỗi `.txd` chứa một texture atlas 256×256 (BGRA8, không nén) gồm các ô màu thân xe/kính/lốp/viền nòng…
+trong khi `.dff` dùng chung một material theo từng ô màu đó. Muốn đổi màu xe chỉ cần sửa ô màu trong atlas
+rồi xuất lại bằng `tools/export_custom_models.py` (chạy: `python3 tools/export_custom_models.py`,
+script tự kiểm tra đọc lại file theo đúng cấu trúc parser của project rồi mới ghi file).
+
+Để các model này xuất hiện trong game qua hệ thống gốc (spawn như xe GTA bình thường),
+bước tiếp theo là đăng ký thêm dòng định nghĩa mới (`VehicleDef`/`WeaponDef` với model id riêng)
+và đưa cặp file `.dff/.txd` vào dữ liệu mà importer của project đọc (theo quy trình trên wiki của upstream);
+phần khung code spawn/lái/bắn ở trên đã có sẵn để nối vào khi đăng ký xong.
+
 ## Giới hạn hiện tại và hướng phát triển tiếp
 
 - Xe custom đang lái theo kiểu arcade độc lập: chưa dùng hệ thống `Vehicle` gốc
