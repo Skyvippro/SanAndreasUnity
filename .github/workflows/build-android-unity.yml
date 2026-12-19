@@ -9,7 +9,7 @@
 #       (chi ho tro Gmail/Outlook/Yahoo/Foxmail/QQ) de doc ma xac minh gui qua email.
 #   Job "activate" se lay file license (.ulf) trong chinh luot chay nay roi dua cho job build.
 #   Neu da co secret UNITY_LICENSE (base64 cua file .ulf lay tu Unity Hub tren PC)
-#   thi job activate tu bo qua va dung thang license do.
+#   thi cac buoc kich hoat tu bo qua va dung thang license do.
 name: Build Android (Unity)
 
 on:
@@ -29,12 +29,20 @@ jobs:
     outputs:
       alf: ${{ steps.alfFile.outputs.filePath }}
     steps:
+      - name: Check existing license secret
+        id: licensecheck
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ]; then echo "has_license=true" >> "$GITHUB_OUTPUT"; else echo "has_license=false" >> "$GITHUB_OUTPUT"; fi
       - name: Request manual activation file
+        if: ${{ steps.licensecheck.outputs.has_license != 'true' }}
         id: alfFile
         uses: game-ci/unity-request-activation-file@main
         with:
           unityVersion: ${{ env.UNITY_VERSION }}
       - name: Expose as artifact
+        if: ${{ steps.licensecheck.outputs.has_license != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.alfFile.outputs.filePath }}
@@ -43,22 +51,31 @@ jobs:
   activate:
     name: Activate Unity license
     needs: [request_alf]
-    if: ${{ secrets.UNITY_LICENSE == '' }}
     runs-on: ubuntu-latest
     outputs:
       license: ${{ steps.ulf.outputs.license }}
     steps:
+      - name: Check existing license secret
+        id: licensecheck
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ]; then echo "has_license=true" >> "$GITHUB_OUTPUT"; else echo "has_license=false" >> "$GITHUB_OUTPUT"; fi
       - name: Download .alf artifact
+        if: ${{ steps.licensecheck.outputs.has_license != 'true' }}
         uses: actions/download-artifact@v4
         with:
           name: ${{ needs.request_alf.outputs.alf }}
       - name: Set up Node.js
+        if: ${{ steps.licensecheck.outputs.has_license != 'true' }}
         uses: actions/setup-node@v4
         with:
           node-version: '24'
       - name: Install unity-license-activate
+        if: ${{ steps.licensecheck.outputs.has_license != 'true' }}
         run: npm install --global unity-license-activate
       - name: Activate the license
+        if: ${{ steps.licensecheck.outputs.has_license != 'true' }}
         env:
           UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
           UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
@@ -74,13 +91,14 @@ jobs:
           fi
           unity-license-activate "$UNITY_EMAIL" "$UNITY_PASSWORD" "${{ needs.request_alf.outputs.alf }}" $EXTRA_ARGS
       - name: Upload error screenshot
-        if: failure()
+        if: ${{ failure() && steps.licensecheck.outputs.has_license != 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: screenshot_error
           path: error.png
           if-no-files-found: ignore
       - name: Output license file (base64)
+        if: ${{ steps.licensecheck.outputs.has_license != 'true' }}
         id: ulf
         run: |
           f=$(find . -name '*.ulf' | head -n 1)
@@ -90,7 +108,7 @@ jobs:
   build:
     name: Build Android APK
     needs: [activate]
-    if: ${{ !cancelled() && (needs.activate.result == 'success' || needs.activate.result == 'skipped') }}
+    if: ${{ !cancelled() && needs.activate.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
