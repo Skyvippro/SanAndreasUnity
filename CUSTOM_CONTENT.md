@@ -75,6 +75,25 @@ Unity build trên CI cần license: đăng nhập Unity Hub trên máy cá nhân
 xuất file `.ulf`, mã hoá base64 rồi thêm vào repo tại **Settings > Secrets and variables > Actions**
 với tên `UNITY_LICENSE`. Sau đó chạy workflow và tải APK ở mục Artifacts của lượt chạy.
 
+## Lệnh admin trong game (chat)
+
+Mở khung chat trong game và gõ các lệnh sau (chỉ chạy với quyền server — người chơi chính/host và admin):
+
+| Lệnh | Tác dụng |
+|---|---|
+| `/cveh` | Spawn xe custom tiếp theo trước mặt nhân vật và lái luôn (tối đa 3 xe custom mỗi người) |
+| `/cveh <tên\|số thứ tự>` | Spawn đúng xe đó, ví dụ `/cveh 1` hoặc `/cveh Test Pickup` (tên viết đầy đủ cả khoảng trắng) |
+| `/cvehlist` | Liệt kê các xe custom cùng số thứ tự của chúng |
+| `/cdveh` | Xoá toàn bộ xe custom đã spawn |
+| `/cgun` | Trang bị súng custom tiếp theo |
+| `/cgun <tên\|số thứ tự>` | Trang bị đúng khẩu đó, ví dụ `/cgun 0` hoặc `/cgun Test MG` |
+| `/cgunlist` | Liệt kê các súng custom cùng số thứ tự |
+
+Các lệnh này đi qua hệ thống lệnh chat sẵn có của game (`Assets/Scripts/Commands/`),
+nên cũng toggle bằng phím tắt như mục trên (`F1`/`G`...) khi cần thử nhanh trong Editor.
+Lưu ý: xe/súng custom spawn bằng lệnh hiện là nội dung **cục bộ trên máy** (chưa đồng bộ qua mạng
+cho nhiều người cùng thấy) — phần đồng bộ sẽ làm khi gắn vào hệ thống Vehicle/Weapon gốc.
+
 ## Model custom dạng .dff + .txd (RenderWare gốc)
 
 Thư mục `Assets/CustomContent/Models/` chứa các model xe/súng xuất sang đúng định dạng của GTA San Andreas

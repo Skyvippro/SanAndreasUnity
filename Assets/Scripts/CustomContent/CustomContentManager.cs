@@ -14,6 +14,8 @@ namespace SanAndreasUnity.CustomContent
     /// </summary>
     public class CustomContentManager : MonoBehaviour
     {
+        public static CustomContentManager Instance { get; private set; }
+
         public List<CustomVehicleDefinition> vehicleDefinitions = new List<CustomVehicleDefinition>();
         public List<CustomWeaponDefinition> weaponDefinitions = new List<CustomWeaponDefinition>();
 
@@ -37,6 +39,7 @@ namespace SanAndreasUnity.CustomContent
 
         void Awake()
         {
+            Instance = this;
             EnsureDefaultDefinitions();
         }
 
@@ -330,9 +333,43 @@ namespace SanAndreasUnity.CustomContent
             GUI.Label(new Rect(12f, 12f, 560f, 44f), lines, style);
         }
 
+        public CustomVehicleController SpawnVehicleAndDrive(CustomVehicleDefinition definition, Vector3 position, Quaternion rotation)
+        {
+            var vehicle = SpawnVehicle(definition, position, rotation);
+            if (vehicle != null)
+            {
+                spawnedVehicles.Add(vehicle);
+                SetDrivenVehicle(vehicle);
+            }
+            return vehicle;
+        }
+
+        public CustomWeapon EquipWeaponByDefinition(CustomWeaponDefinition definition)
+        {
+            if (definition == null || Camera.main == null)
+            {
+                return null;
+            }
+            HolsterWeapon();
+            equippedWeapon = EquipWeapon(definition, Camera.main.transform);
+            return equippedWeapon;
+        }
+
+        public void DespawnAllVehicles()
+        {
+            while (spawnedVehicles.Count > 0)
+            {
+                DespawnVehicle(spawnedVehicles[0]);
+            }
+        }
+
         void OnDestroy()
         {
             RestoreCameraBehaviours();
+            if (Instance == this)
+            {
+                Instance = null;
+            }
         }
     }
 }
