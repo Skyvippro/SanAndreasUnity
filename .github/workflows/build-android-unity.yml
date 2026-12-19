@@ -1,0 +1,29 @@
+# Build APK bang Unity tren GitHub Actions.
+# Yeu cau: them secret UNITY_LICENSE vao repo (Settings > Secrets and variables > Actions).
+# Cach lay license: cai Unity Hub tren may tinh, dang nhap, kich hoat mot license,
+# roi xuat file .ulf (Hub > Preferences > Licenses > ... > View license file), ma hoa base64.
+# Workflow chi chay thu cong (Actions > Build Android (Unity) > Run workflow) de khong ton phien khi chua co secret.
+name: Build Android (Unity)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          unityVersion: 2020.3.26f1
+          targetPlatform: Android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SanAndreasUnity-Android
+          path: build/Android APK
+          if-no-files-found: error
